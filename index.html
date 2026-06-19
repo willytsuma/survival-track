@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SurvivalTrack — Juvenile Survival Rate Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f3ee;
+  --surface: #ffffff;
+  --surface2: #f0ebe3;
+  --border: #e2d9ce;
+  --ink: #1a1410;
+  --muted: #8a7d72;
+  --accent: #c17f3a;
+  --accent2: #2d6a4f;
+  --danger: #c1392b;
+  --warn: #d4882a;
+  --ok: #2d6a4f;
+  --early: #e8a87c;
+  --nursery: #7fb3d3;
+  --juvenile: #82c091;
+  --p1: #a78bfa;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+}
+
+/* Grain texture */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 100;
+  opacity: 0.4;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+  background: var(--ink);
+  color: #f7f3ee;
+  padding: 32px 24px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  margin-bottom: 40px;
+}
+
+.brand-name {
+  font-family: 'Syne', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: rgba(247,243,238,0.4);
+  margin-top: 4px;
+  font-family: 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.nav-section {
+  font-size: 10px;
+  color: rgba(247,243,238,0.3);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 8px;
+  margin-top: 24px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: rgba(247,243,238,0.6);
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 2px;
+}
+
+.nav-item.active {
+  background: rgba(193,127,58,0.15);
+  color: var(--accent);
+}
+
+.nav-item:hover { background: rgba(255,255,255,0.05); color: #f7f3ee; }
+
+.stage-badges {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+.stage-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 12px;
+  color: rgba(247,243,238,0.5);
+}
+
+.stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.stage-pct {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Main content */
+.main {
+  padding: 32px;
+  overflow-x: hidden;
+}
+
+/* Top bar */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.page-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.5px;
+}
+
+.page-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.date-badge {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Summary strip */
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+
+.summary-card:hover { transform: translateY(-2px); }
+
+.summary-card::before {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--stage-color);
+}
+
+.summary-card:nth-child(1) { --stage-color: var(--early); }
+.summary-card:nth-child(2) { --stage-color: var(--nursery); }
+.summary-card:nth-child(3) { --stage-color: var(--juvenile); }
+.summary-card:nth-child(4) { --stage-color: var(--p1); }
+
+.s-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 12px;
+}
+
+.s-value {
+  font-family: 'Syne', sans-serif;
+  font-size: 38px;
+  font-weight: 700;
+  color: var(--stage-color);
+  line-height: 1;
+}
+
+.s-unit { font-size: 16px; color: var(--muted); }
+
+.s-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.trend-up { color: var(--ok); }
+.trend-down { color: var(--danger); }
+
+/* Progress bars */
+.progress-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.progress-row {
+  margin-bottom: 20px;
+}
+
+.progress-row:last-child { margin-bottom: 0; }
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.progress-label {
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-pct {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.progress-bar-bg {
+  background: var(--surface2);
+  border-radius: 6px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 1s ease;
+}
+
+.progress-detail {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* Two col */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+/* Chart card */
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+/* Batch table */
+.batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.batch-table th {
+  text-align: left;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-family: 'IBM Plex Mono', monospace;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+
+.batch-table td {
+  padding: 12px;
+  border-bottom: 1px solid rgba(226,217,206,0.5);
+  vertical-align: middle;
+}
+
+.batch-table tr:last-child td { border-bottom: none; }
+.batch-table tr:hover td { background: var(--surface2); }
+
+.batch-id {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.stage-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tag-early { background: rgba(232,168,124,0.15); color: #b5611a; }
+.tag-nursery { background: rgba(127,179,211,0.15); color: #1a6b94; }
+.tag-juvenile { background: rgba(130,192,145,0.15); color: #1a6b3a; }
+.tag-p1 { background: rgba(167,139,250,0.15); color: #5b35c5; }
+
+.survival-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pill-ok { background: rgba(45,106,79,0.1); color: var(--ok); }
+.pill-warn { background: rgba(212,136,42,0.1); color: var(--warn); }
+.pill-danger { background: rgba(193,57,43,0.1); color: var(--danger); }
+
+/* Log form */
+.log-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.form-group label {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: var(--accent);
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: var(--bg);
+  border: none;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: opacity 0.2s, transform 0.1s;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:active { transform: scale(0.99); }
+
+/* Insight box */
+.insight-box {
+  background: linear-gradient(135deg, rgba(193,127,58,0.08), rgba(45,106,79,0.08));
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 24px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.insight-title {
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .summary-strip { grid-template-columns: repeat(2, 1fr); }
+  .two-col { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .main { padding: 16px; }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.main > * {
+  animation: fadeUp 0.5s ease both;
+}
+
+.main > *:nth-child(1) { animation-delay: 0.05s; }
+.main > *:nth-child(2) { animation-delay: 0.1s; }
+.main > *:nth-child(3) { animation-delay: 0.15s; }
+.main > *:nth-child(4) { animation-delay: 0.2s; }
+.main > *:nth-child(5) { animation-delay: 0.25s; }
+.main > *:nth-child(6) { animation-delay: 0.3s; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-name">SurvivalTrack</div>
+      <div class="brand-sub">Juvenile Monitor v1.0</div>
+    </div>
+
+    <div class="nav-section">Navigation</div>
+    <div class="nav-item active">📊 Dashboard</div>
+    <div class="nav-item">🐟 Batch Records</div>
+    <div class="nav-item">📈 Trends</div>
+    <div class="nav-item">⚠️ Alerts</div>
+    <div class="nav-item">📋 Reports</div>
+
+    <div class="nav-section">Farm Info</div>
+    <div class="nav-item">🏠 Cage Farm — Lake Victoria</div>
+    <div class="nav-item">👤 Willy Tsuma</div>
+
+    <div class="stage-badges">
+      <div style="font-size:11px;color:rgba(247,243,238,0.3);text-transform:uppercase;letter-spacing:2px;font-family:'IBM Plex Mono',monospace;margin-bottom:12px;">Live Survival</div>
+      <div class="stage-badge">
+        <div style="display:flex;align-items:center">
+          <div class="stage-dot" style="background:var(--early)"></div>
+          Early Stage
+        </div>
+        <div class="stage-pct" style="color:var(--early)" id="sb-early">82%</div>
+      </div>
+      <div class="stage-badge">
+        <div style="display:flex;align-items:center">
+          <div class="stage-dot" style="background:var(--nursery)"></div>
+          Nursery
+        </div>
+        <div class="stage-pct" style="color:var(--nursery)" id="sb-nursery">91%</div>
+      </div>
+      <div class="stage-badge">
+        <div style="display:flex;align-items:center">
+          <div class="stage-dot" style="background:var(--juvenile)"></div>
+          Juvenile
+        </div>
+        <div class="stage-pct" style="color:var(--juvenile)" id="sb-juvenile">94%</div>
+      </div>
+      <div class="stage-badge">
+        <div style="display:flex;align-items:center">
+          <div class="stage-dot" style="background:var(--p1)"></div>
+          P1
+        </div>
+        <div class="stage-pct" style="color:var(--p1)" id="sb-p1">96%</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div>
+        <div class="page-title">Survival Dashboard</div>
+        <div class="page-sub">Tracking juvenile tilapia across all growth stages</div>
+      </div>
+      <div class="date-badge" id="datebadge">—</div>
+    </div>
+
+    <!-- Summary strip -->
+    <div class="summary-strip">
+      <div class="summary-card">
+        <div class="s-label">Early Stage</div>
+        <div class="s-value" id="v-early">82<span class="s-unit">%</span></div>
+        <div class="s-meta trend-down">↓ 3% from last week</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Nursery</div>
+        <div class="s-value" id="v-nursery">91<span class="s-unit">%</span></div>
+        <div class="s-meta trend-up">↑ 1% from last week</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">Juvenile</div>
+        <div class="s-value" id="v-juvenile">94<span class="s-unit">%</span></div>
+        <div class="s-meta trend-up">↑ 2% from last week</div>
+      </div>
+      <div class="summary-card">
+        <div class="s-label">P1</div>
+        <div class="s-value" id="v-p1">96<span class="s-unit">%</span></div>
+        <div class="s-meta trend-up">Stable this week</div>
+      </div>
+    </div>
+
+    <!-- AI Insight -->
+    <div class="insight-box" id="insight-box">
+      <div class="insight-title">🤖 AI Insight</div>
+      <div id="insight-text">Early Stage survival has dropped 3% this week to 82%. This is approaching the 80% alert threshold. Check dissolved oxygen levels and feeding frequency in early-stage cages. Nursery and Juvenile stages are performing well above target benchmarks.</div>
+    </div>
+
+    <!-- Progress bars -->
+    <div class="progress-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Stage Performance vs Target</div>
+          <div class="section-sub">Industry benchmark: Early Stage ≥85% · Nursery ≥90% · Juvenile ≥92% · P1 ≥95%</div>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-meta">
+          <div class="progress-label">
+            <div class="stage-dot" style="background:var(--early);width:10px;height:10px;border-radius:50%"></div>
+            Early Stage
+          </div>
+          <div class="progress-pct" style="color:var(--warn)" id="pb-early">82%</div>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" style="background:var(--early);width:82%"></div>
+        </div>
+        <div class="progress-detail">
+          <span id="pd-early">Stocked: 12,000 · Alive: 9,840 · Target: 85%</span>
+          <span style="color:var(--warn)">⚠ Below target</span>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-meta">
+          <div class="progress-label">
+            <div class="stage-dot" style="background:var(--nursery);width:10px;height:10px;border-radius:50%"></div>
+            Nursery
+          </div>
+          <div class="progress-pct" style="color:var(--ok)" id="pb-nursery">91%</div>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" style="background:var(--nursery);width:91%"></div>
+        </div>
+        <div class="progress-detail">
+          <span id="pd-nursery">Stocked: 8,500 · Alive: 7,735 · Target: 90%</span>
+          <span style="color:var(--ok)">✓ On target</span>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-meta">
+          <div class="progress-label">
+            <div class="stage-dot" style="background:var(--juvenile);width:10px;height:10px;border-radius:50%"></div>
+            Juvenile
+          </div>
+          <div class="progress-pct" style="color:var(--ok)" id="pb-juvenile">94%</div>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" style="background:var(--juvenile);width:94%"></div>
+        </div>
+        <div class="progress-detail">
+          <span id="pd-juvenile">Stocked: 6,200 · Alive: 5,828 · Target: 92%</span>
+          <span style="color:var(--ok)">✓ On target</span>
+        </div>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-meta">
+          <div class="progress-label">
+            <div class="stage-dot" style="background:var(--p1);width:10px;height:10px;border-radius:50%"></div>
+            P1
+          </div>
+          <div class="progress-pct" style="color:var(--ok)" id="pb-p1">96%</div>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" style="background:var(--p1);width:96%"></div>
+        </div>
+        <div class="progress-detail">
+          <span id="pd-p1">Stocked: 4,000 · Alive: 3,840 · Target: 95%</span>
+          <span style="color:var(--ok)">✓ On target</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart + Table -->
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">4-Week Trend</div>
+            <div class="section-sub">Survival rate by stage</div>
+          </div>
+        </div>
+        <canvas id="trendChart" height="220"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">Stock Overview</div>
+            <div class="section-sub">Total fish by stage</div>
+          </div>
+        </div>
+        <canvas id="stockChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Batch Table -->
+    <div class="chart-card" style="margin-bottom:24px">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Active Batches</div>
+          <div class="section-sub">Current cycle performance</div>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="batch-table" id="batchTable">
+          <thead>
+            <tr>
+              <th>Batch ID</th>
+              <th>Stage</th>
+              <th>Stocked</th>
+              <th>Current Count</th>
+              <th>Days Active</th>
+              <th>Survival Rate</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="batchBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Log Form -->
+    <div class="log-form">
+      <div class="section-title">Log Survival Count</div>
+      <div class="section-sub" style="font-size:12px;color:var(--muted);margin-top:4px">Record daily count to update survival rates</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Batch ID</label>
+          <input type="text" id="inp-batch" placeholder="e.g. B-2026-07">
+        </div>
+        <div class="form-group">
+          <label>Growth Stage</label>
+          <select id="inp-stage">
+            <option value="early">Early Stage</option>
+            <option value="nursery">Nursery</option>
+            <option value="juvenile">Juvenile</option>
+            <option value="p1">P1</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Stocked Count</label>
+          <input type="number" id="inp-stocked" placeholder="e.g. 10000" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Current Count</label>
+          <input type="number" id="inp-current" placeholder="e.g. 9200" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Days Active</label>
+          <input type="number" id="inp-days" placeholder="e.g. 14" inputmode="numeric">
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <input type="text" id="inp-notes" placeholder="e.g. Low DO observed">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="logBatch()">+ Log Batch</button>
+    </div>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// Date
+const now = new Date();
+document.getElementById('datebadge').textContent =
+  now.toLocaleDateString('en-KE', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+
+// Batch data
+let batches = [
+  { id:'B-2026-01', stage:'early',    stocked:12000, current:9840,  days:21, notes:'Feeding adjusted' },
+  { id:'B-2026-02', stage:'nursery',  stocked:8500,  current:7735,  days:35, notes:'Stable' },
+  { id:'B-2026-03', stage:'juvenile', stocked:6200,  current:5828,  days:48, notes:'Good growth' },
+  { id:'B-2026-04', stage:'p1',       stocked:4000,  current:3840,  days:62, notes:'Grading due' },
+];
+
+const stageLabels = { early:'Early Stage', nursery:'Nursery', juvenile:'Juvenile', p1:'P1' };
+const stageColors = { early:'var(--early)', nursery:'var(--nursery)', juvenile:'var(--juvenile)', p1:'var(--p1)' };
+const stageTargets = { early:85, nursery:90, juvenile:92, p1:95 };
+const stageTags = { early:'tag-early', nursery:'tag-nursery', juvenile:'tag-juvenile', p1:'tag-p1' };
+
+function getSurvival(b) {
+  return Math.round((b.current / b.stocked) * 100);
+}
+
+function getPill(rate, stage) {
+  const target = stageTargets[stage];
+  if (rate >= target) return `<span class="survival-pill pill-ok">✓ ${rate}%</span>`;
+  if (rate >= target - 5) return `<span class="survival-pill pill-warn">⚠ ${rate}%</span>`;
+  return `<span class="survival-pill pill-danger">✕ ${rate}%</span>`;
+}
+
+function renderBatches() {
+  document.getElementById('batchBody').innerHTML = batches.map(b => {
+    const rate = getSurvival(b);
+    return `
+      <tr>
+        <td class="batch-id">${b.id}</td>
+        <td><span class="stage-tag ${stageTags[b.stage]}">${stageLabels[b.stage]}</span></td>
+        <td>${b.stocked.toLocaleString()}</td>
+        <td>${b.current.toLocaleString()}</td>
+        <td>${b.days}d</td>
+        <td>${getPill(rate, b.stage)}</td>
+        <td style="font-size:12px;color:var(--muted)">${b.notes}</td>
+      </tr>`;
+  }).join('');
+}
+renderBatches();
+
+function updateSummary() {
+  ['early','nursery','juvenile','p1'].forEach(stage => {
+    const stageBatches = batches.filter(b => b.stage === stage);
+    if (!stageBatches.length) return;
+    const totalStocked = stageBatches.reduce((a,b) => a + b.stocked, 0);
+    const totalCurrent = stageBatches.reduce((a,b) => a + b.current, 0);
+    const rate = Math.round((totalCurrent / totalStocked) * 100);
+    document.getElementById(`v-${stage}`).innerHTML = `${rate}<span class="s-unit">%</span>`;
+    document.getElementById(`sb-${stage}`).textContent = `${rate}%`;
+    document.getElementById(`pb-${stage}`).textContent = `${rate}%`;
+    document.getElementById(`pd-${stage}`).textContent =
+      `Stocked: ${totalStocked.toLocaleString()} · Alive: ${totalCurrent.toLocaleString()} · Target: ${stageTargets[stage]}%`;
+  });
+
+  // AI Insight
+  const earlyRate = getSurvival(batches.find(b=>b.stage==='early') || {stocked:1,current:0.82});
+  let insight = '';
+  if (earlyRate < 80) {
+    insight = `🚨 Early Stage survival is critically low at ${earlyRate}%. Immediate intervention needed — check water quality, feeding rate, and disease signs.`;
+  } else if (earlyRate < 85) {
+    insight = `Early Stage survival at ${earlyRate}% is below the 85% target. Monitor dissolved oxygen and feeding frequency closely. Other stages are performing well.`;
+  } else {
+    insight = `All stages are meeting or exceeding targets. Overall farm performance is healthy. Continue current feeding and monitoring protocols.`;
+  }
+  document.getElementById('insight-text').textContent = insight;
+}
+updateSummary();
+
+// Trend chart
+const weeks = ['Week 1','Week 2','Week 3','Week 4'];
+new Chart(document.getElementById('trendChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: weeks,
+    datasets: [
+      { label:'Early Stage', data:[86,85,84,82], borderColor:'#e8a87c', tension:0.4, pointRadius:4, borderWidth:2, backgroundColor:'rgba(232,168,124,0.05)' },
+      { label:'Nursery',     data:[89,90,91,91], borderColor:'#7fb3d3', tension:0.4, pointRadius:4, borderWidth:2, backgroundColor:'rgba(127,179,211,0.05)' },
+      { label:'Juvenile',    data:[92,93,93,94], borderColor:'#82c091', tension:0.4, pointRadius:4, borderWidth:2, backgroundColor:'rgba(130,192,145,0.05)' },
+      { label:'P1',          data:[95,96,96,96], borderColor:'#a78bfa', tension:0.4, pointRadius:4, borderWidth:2, backgroundColor:'rgba(167,139,250,0.05)' },
+    ]
+  },
+  options: {
+    responsive:true,
+    plugins:{ legend:{ labels:{ font:{ family:'IBM Plex Mono', size:10 }, color:'#8a7d72', boxWidth:10 } } },
+    scales:{
+      x:{ grid:{ color:'rgba(226,217,206,0.6)' }, ticks:{ color:'#8a7d72', font:{ family:'IBM Plex Mono', size:10 } } },
+      y:{ min:75, max:100, grid:{ color:'rgba(226,217,206,0.6)' }, ticks:{ color:'#8a7d72', font:{ family:'IBM Plex Mono', size:10 }, callback: v => v+'%' } }
+    }
+  }
+});
+
+// Stock chart
+new Chart(document.getElementById('stockChart').getContext('2d'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Early Stage','Nursery','Juvenile','P1'],
+    datasets:[{
+      data:[9840, 7735, 5828, 3840],
+      backgroundColor:['rgba(232,168,124,0.8)','rgba(127,179,211,0.8)','rgba(130,192,145,0.8)','rgba(167,139,250,0.8)'],
+      borderWidth:0,
+      hoverOffset:6
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{ position:'bottom', labels:{ font:{ family:'IBM Plex Mono', size:10 }, color:'#8a7d72', padding:12, boxWidth:10 } }
+    },
+    cutout:'65%'
+  }
+});
+
+// Log batch
+function logBatch() {
+  const id = document.getElementById('inp-batch').value.trim();
+  const stage = document.getElementById('inp-stage').value;
+  const stocked = parseInt(document.getElementById('inp-stocked').value);
+  const current = parseInt(document.getElementById('inp-current').value);
+  const days = parseInt(document.getElementById('inp-days').value);
+  const notes = document.getElementById('inp-notes').value || 'No notes';
+
+  if (!id || isNaN(stocked) || isNaN(current) || isNaN(days)) {
+    alert('Please fill in Batch ID, Stocked, Current Count and Days.');
+    return;
+  }
+
+  if (current > stocked) { alert('Current count cannot exceed stocked count.'); return; }
+
+  const existing = batches.find(b => b.id === id);
+  if (existing) {
+    existing.stocked = stocked; existing.current = current; existing.days = days; existing.notes = notes; existing.stage = stage;
+  } else {
+    batches.push({ id, stage, stocked, current, days, notes });
+  }
+
+  renderBatches();
+  updateSummary();
+
+  ['inp-batch','inp-stocked','inp-current','inp-days','inp-notes'].forEach(i => document.getElementById(i).value='');
+}
+</script>
+</body>
+</html>
